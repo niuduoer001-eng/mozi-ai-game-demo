@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>墨子 AI 技能决策助手 - 王者荣耀战术决策 Demo</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        mozi: {
+                            gold: '#F59E0B',
+                            cyan: '#06B6D4',
+                            blue: '#3B82F6',
+                            purple: '#8B5CF6',
+                            dark: '#0B0F19',
+                            card: '#131B2E',
+                            border: '#1E293B',
+                            hover: '#1E2A4A'
+                        }
+                    },
+                    boxShadow: {
+                        'glow-cyan': '0 0 25px rgba(6, 182, 212, 0.25)',
+                        'glow-gold': '0 0 25px rgba(245, 158, 11, 0.25)',
+                        'glow-purple': '0 0 25px rgba(139, 92, 246, 0.25)'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&display=swap');
+        body {
+            font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: #07090E;
+            color: #F8FAFC;
+        }
+        .bg-grid {
+            background-size: 32px 32px;
+            background-image: 
+                linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+        }
+        .gradient-title {
+            background: linear-gradient(135deg, #F59E0B 0%, #3B82F6 50%, #06B6D4 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        /* Radio Button / Select Card Styling */
+        .option-card {
+            transition: all 0.2s ease;
+            cursor: pointer;
+        }
+        .option-card.active {
+            border-color: #06B6D4;
+            background-color: rgba(6, 182, 212, 0.12);
+            box-shadow: 0 0 12px rgba(6, 182, 212, 0.2);
+        }
+        .option-card:hover:not(.active) {
+            border-color: #3B82F6;
+            background-color: rgba(30, 42, 74, 0.5);
+        }
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0B0F19;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1E293B;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body class="bg-mozi-dark min-h-screen relative bg-grid flex flex-col justify-between selection:bg-mozi-cyan selection:text-black">
+
+    <div class="absolute top-0 left-1/3 w-[500px] h-[500px] bg-mozi-cyan/10 rounded-full blur-[120px] pointer-events-none"></div>
+    <div class="absolute top-1/2 right-1/4 w-[400px] h-[400px] bg-mozi-gold/10 rounded-full blur-[100px] pointer-events-none"></div>
+
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full relative z-10">
+
+        <header class="text-center mb-8">
+            <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-mozi-gold/30 bg-mozi-gold/10 text-mozi-gold text-xs font-bold tracking-wider uppercase mb-3 shadow-glow-gold">
+                <i data-lucide="award" class="w-4 h-4"></i> 玩家体验驱动 · 王者荣耀战术决策原型
+            </div>
+            <h1 class="text-4xl sm:text-5xl font-black tracking-tight mb-3">
+                <span class="gradient-title">墨子 AI</span> 技能决策助手
+            </h1>
+            <p class="text-slate-300 text-sm sm:text-base font-medium max-w-2xl mx-auto">
+                “AI 帮你判断，这一炮到底该不该打？”
+            </p>
+            <div class="mt-2 text-xs text-slate-400 flex items-center justify-center gap-3">
+                <span>最高段位：王者 10 星</span>
+                <span>•</span>
+                <span>熟练英雄：墨子 / 安琪拉 / 扁鹊 / 虞姬</span>
+                <span>•</span>
+                <span>纯前端逻辑决策 Engine</span>
+            </div>
+        </header>
+
+        <section class="mb-8">
+            <div class="text-center mb-3 text-xs font-bold text-slate-400 uppercase tracking-widest">选择分析模式</div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-3xl mx-auto">
+                
+                <button onclick="switchMode('skill2')" id="nav-skill2" 
+                    class="mode-nav active p-4 rounded-xl border border-mozi-border bg-mozi-card/90 flex flex-col items-center justify-center gap-2 transition hover:border-mozi-cyan">
+                    <i data-lucide="crosshair" class="w-6 h-6 text-mozi-cyan"></i>
+                    <span class="font-bold text-sm text-slate-100">二技能释放判断</span>
+                    <span class="text-[11px] text-slate-400">机关重炮 命中率/时机预测</span>
+                </button>
+
+                <button onclick="switchMode('teamfight')" id="nav-teamfight" 
+                    class="mode-nav p-4 rounded-xl border border-mozi-border bg-mozi-card/90 flex flex-col items-center justify-center gap-2 transition hover:border-mozi-cyan">
+                    <i data-lucide="swords" class="w-6 h-6 text-mozi-gold"></i>
+                    <span class="font-bold text-sm text-slate-100">团战先手判断</span>
+                    <span class="text-[11px] text-slate-400">墨守成规 / 大闪先手评估</span>
+                </button>
+
+                <button onclick="switchMode('target')" id="nav-target" 
+                    class="mode-nav p-4 rounded-xl border border-mozi-border bg-mozi-card/90 flex flex-col items-center justify-center gap-2 transition hover:border-mozi-cyan">
+                    <i data-lucide="target" class="w-4 h-4 text-mozi-purple"></i>
+                    <span class="font-bold text-sm text-slate-100">控制目标选择</span>
+                    <span class="text-[11px] text-slate-400">敌方 4 类核心威胁度排序</span>
+                </button>
+
+            </div>
+        </section>
+
+        <!-- MAIN FORM AND INPUT PANEL -->
+        <main class="space-y-8">
+            <div class="bg-mozi-card/80 backdrop-blur-md rounded-2xl border border-mozi-border p-6 shadow-2xl relative">
+                <div class="flex items-center justify-between border-b border-slate-800 pb-4 mb-6">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-3 h-3 rounded-full bg-mozi-cyan animate-pulse"></span>
+                        <h2 id="mode-title" class="text-lg font-bold text-slate-100">二技能（机关重炮）释放环境设置</h2>
+                    </div>
+                    <span class="text-xs text-slate-400 bg-slate-800/80 px-3 py-1 rounded-full border border-slate-700">实时战况模拟模式</span>
+                </div>
+
+                <form id="form-skill2" class="space-y-6">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <!-- 我的血量 -->
+                        <div>
+                            <label class="block text-xs font-bold text-slate-300 mb-2 flex items-center gap-1.5">
+                                <i data-lucide="heart" class="w-3.5 h-3.5 text-rose-500"></i> 【我的血量】
+                            </label>
+                            <div class="grid grid-cols-4 gap-2">
+                                <div onclick="selectSingle('myHp', '30%', this)" class="option-card myHp-opt border border-slate-800 p-2.5 rounded-lg text-center text-xs font-medium text-slate-200">30%</div>
+                                <div onclick="selectSingle('myHp', '50%', this)" class="option-card myHp-opt border border-slate-800 p-2.5 rounded-lg text-center text-xs font-medium text-slate-200">50%</div>
+                                <div onclick="selectSingle('myHp', '70%', this)" class="option-card myHp-opt active border border-slate-800 p-2.5 rounded-lg text-center text-xs font-medium text-slate-200">70%</div>
+                                <div onclick="selectSingle('myHp', '90%', this)" class="option-card myHp-opt border border-slate-800 p-2.5 rounded-lg text-center text-xs font-medium text-slate-200">90%</div>
+                            </div>
+                        </div>
+
+                        <!-- 敌方血量 -->
+                        <div>
+                            <label class="block text-xs font-bold text-slate-300 mb-2 flex items-center gap-1.5">
+                                <i data-lucide="heart-off" class="w-3.5 h-3.5 text-rose-400"></i> 【敌方血量】
+                            </label>
+                            <div class="grid grid-cols-4 gap-2">
+                                <div onclick="selectSingle('enemyHp', '30%', this)" class="option-card enemyHp-opt active border border-slate-800 p-2.5 rounded-lg text-center text-xs font-medium text-slate-200">30%</div>
+                                <div onclick="selectSingle('enemyHp', '50%', this)" class="option-card enemyHp-opt border border-slate-800 p-2.5 rounded-lg text-center text-xs font-medium text-slate-200">50%</div>
+                                <div onclick="selectSingle('enemyHp', '70%', this)" class="option-card enemyHp-opt border border-slate-800 p-2.5 rounded-lg text-center text-xs font-medium text-slate-200">70%</div>
+                                <div onclick="selectSingle('enemyHp', '90%', this)" class="option-card enemyHp-opt border border-slate-800 p-2.5 rounded-lg text-center text-xs font-medium text-slate-200">90%</div>
+                            </div>
+                        </div>
+
+                        <!-- 与敌人的距离 -->
+                        <div>
+                            <label class="block text-xs font-bold text-slate-300 mb-2 flex items-center gap-1.5">
+                                <i data-lucide="ruler" class="w-3.5 h-3.5 text-amber-400"></i> 【与敌人的距离】
+                            </label>
+                            <div class="grid grid-cols-3 gap-2">
+                                <div onclick="selectSingle('distance', '近距离', this)" class="option-card dist-opt border border-slate-800 p-2.5 rounded-lg text-center text-xs font-medium text-slate-200">近距离</div>
+                                <div onclick="selectSingle('distance', '中距离', this)" class="option-card dist-opt active border border-slate-800 p-2.5 rounded-lg text-center text-xs font-medium text-slate-200">中距离</div>
+                                <div onclick="selectSingle('distance', '远距离', this)" class="option-card dist-opt border border-slate-800 p-2.5 rounded-lg text-center text-xs font-medium text-slate-200">远距离</div>
+                            </div>
+                        </div>
+
+                        <!-- 敌方状态 -->
+                        <div>
+                            <label class="block text-xs font-bold text-slate-300 mb-2 flex items-center gap-1.5">
+                                <i data-lucide="footprints" class="w-3.5 h-3.5 text-sky-400"></i> 【敌方状态】
+                            </label>
+                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                                <div onclick="selectSingle('enemyState', '静止', this)" class="option-card state-opt active border border-slate-800 p-2.5 rounded-lg text-center text-xs font-medium text-slate-200">静止</div>
+                                <div onclick="selectSingle('enemyState', '移动中', this)" class="option-card state-opt border border-slate-800 p-2.5 rounded-lg text-center text-xs font-medium text-slate-200">移动中</div>
+                                <div onclick="selectSingle('enemyState', '快速移动', this)" class="option-card state-opt border border-slate-800 p-2.5 rounded-lg text-center text-xs font-medium text-slate-200">快速移动</div>
+                                <div onclick="selectSingle('enemyState', '走位不规律', this)" class="option-card state-opt border border-slate-800 p-2.5 rounded-lg text-center text-xs font-medium text-slate-200">走位不规律</div>
+                            </div>
+                        </div>
+
+                        <!-- 敌方位移技能 -->
+                        <div>
+                            <label class="block text-xs font-bold text-slate-300 mb-2 flex items-center gap-1.5">
+                                <i data-lucide="zap" class="w-3.5 h-3.5 text-purple-400"></i> 【敌方位移技能】
+                            </label>
+                            <div class="grid grid-cols-3 gap-2">
+                                <div onclick="selectSingle('enemyDash', '已使用', this)" class="option-card dash-opt active border border-slate-800 p-2.5 rounded-lg text-center text-xs font-medium text-slate-200">已使用</div>
+                                <div onclick="selectSingle('enemyDash', '可用', this)" class="option-card dash-opt border border-slate-800 p-2.5 rounded-lg text-center text-xs font-medium text-slate-200">可用</div>
+                                <div onclick="selectSingle('enemyDash', '没有位移', this)" class="option-card dash-opt border border-slate-800 p-2.5 rounded-lg text-center text-xs font-medium text-slate-200">没有位移</div>
+                            </div>
+                        </div>
+
+                        <!-- 我的二技能 -->
+                        <div>
+                            <label class="block text-xs font-bold text-slate-300 mb-2 flex items-center gap-1.5">
+                                <i data-lucide="disc" class="w-3.5 h-3.5 text-mozi-cyan"></i> 【我的二技能】
+                            </label>
+                            <div class="grid grid-cols-2 gap-2">
+                                <div onclick="selectSingle('cdState', '可用', this)" class="option-card cd-opt active border border-slate-800 p-2.5 rounded-lg text-center text-xs font-medium text-slate-200">可用</div>
+                                <div onclick="selectSingle('cdState', '冷却中', this)" class="option-card cd-opt border border-slate-800 p-2.5 rounded-lg text-center text-xs font-medium text-slate-200">冷却中</div>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+
+                <form id="form-teamfight" class="space-y-6 hidden">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <!-- 我方人数 -->
+                        <div>
+                            <label class="block text-xs font-bold text-slate-300 mb-2 flex items-center gap-1.5">
+                                <i data-lucide="users" class="w-3.5 h-3.5 text-mozi-blue"></i> 【我方人数】
+                            </label>
+                            <div class="grid grid-cols-3 gap-2">
+                                <div onclick="selectSingle('tfMyCount', '3人', this)" class="option-card tfMy-opt border border-slate-800 p-2.5 rounded-lg text-center text-xs font-medium text-slate-200">3人</div>
+                                <div onclick="selectSingle('tfMyCount', '4人', this)" class="option-card tfMy-opt border border-slate-800 p-2.5 rounded-lg text-center text-xs font-medium text-slate-200">4人</div>
+                                <div onclick="selectSingle('tfMyCount', '5人', this)" class="option-card tfMy-opt active border border-slate-800 p-2.5 rounded-lg text-center text-xs font-medium text-slate-200">5人</div>
+                            </div>
+                        </div>
+
+                        <!-- 敌方人数 -->
+                        <div>
+                            <label class="block text-xs font-bold text-slate-300 mb-2 flex items-center gap-1.5">
+                                <i data-lucide="users-2" class="w-3.5 h-3.5 text-rose-400"></i> 【敌方人数】
+                            </label>
+                            <div class="grid grid-cols-3 gap-2">
+                                <div onclick="selectSingle('tfEnemyCount', '3人', this)" class="option-card tfEn-opt active border border-slate-800 p-2.5 rounded-lg text-center text-xs font-medium text-slate-200">3人</div>
+                                <div onclick="selectSingle('tfEnemyCount', '4人', this)" class="option-card tfEn-opt border border-slate-800 p-2.5 rounded-lg text-center text-xs font-medium text-slate-200">4人</div>
+                                <div onclick="selectSingle('tfEnemyCount', '5人', this)" class="option-card tfEn-opt border border-slate-800 p-2.5 rounded-lg text-center text-xs font-medium text-slate-200">5人</div>
+                            </div>
+                        </div>
+
+                        <!-- 我的血量 -->
+                        <div>
+                            <label class="block text-xs font-bold text-slate-300 mb-2 flex items-center gap-1.5">
+                                <i data-lucide="heart" class="w-3.5 h-3.5 text-rose-500"></i> 【我的血量】
+                            </label>
+                            <div class="grid grid-cols-4 gap-2">
+                                <div onclick="selectSingle('tfMyHp', '30%', this)" class="option-card tfHp-opt border border-slate-800 p-2.5 rounded-lg text-center text-xs font-medium text-slate-200">30%</div>
+                                <div onclick="selectSingle('tfMyHp', '50%', this)" class="option-card tfHp-opt border border-slate-800 p-2.5 rounded-lg text-center text-xs font-medium text-slate-200">50%</div>
+                                <div onclick="selectSingle('tfMyHp', '70%', this)" class="option-card tfHp-opt active border border-slate-800 p-2.5 rounded-lg text-center text-xs font-medium text-slate-200">70%</div>
+                                <div onclick="selectSingle('tfMyHp', '90%', this)" class="option-card tfHp-opt border border-slate-800 p-2.5 rounded-lg text-center text-xs font-medium text-slate-200">90%</div>
+                            </div>
+                        </div>
+
+                        <!-- 墨子大招 -->
+                        <div>
+                            <label class="block text-xs font-bold text-slate-300 mb-2 flex items-center gap-1.5">
+                                <i data-lucide="shield-alert" class="w-3.5 h-3.5 text-mozi-gold"></i> 【墨子大招（墨守成规）】
+                            </label>
+                            <div class="grid grid-cols-2 gap-2">
+                                <div onclick="selectSingle('tfUlt', '可用', this)" class="option-card tfUlt-opt active border border-slate-800 p-2.5 rounded-lg text-center text-xs font-medium text-slate-200">可用</div>
+                                <div onclick="selectSingle('tfUlt', '冷却中', this)" class="option-card tfUlt-opt border border-slate-800 p-2.5 rounded-lg text-center text-xs font-medium text-slate-200">冷却中</div>
+                            </div>
+                        </div>
+
+                        <!-- 闪现 -->
+                        <div>
+                            <label class="block text-xs font-bold text-slate-300 mb-2 flex items-center gap-1.5">
+                                <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-300"></i> 【召唤师技能：闪现】
+                            </label>
+                            <div class="grid grid-cols-2 gap-2">
+                                <div onclick="selectSingle('tfFlash', '可用', this)" class="option-card tfFlash-opt active border border-slate-800 p-2.5 rounded-lg text-center text-xs font-medium text-slate-200">可用 (可大闪)</div>
+                                <div onclick="selectSingle('tfFlash', '冷却中', this)" class="option-card tfFlash-opt border border-slate-800 p-2.5 rounded-lg text-center text-xs font-medium text-slate-200">冷却中</div>
+                            </div>
+                        </div>
+
+                        <!-- 视野情况 -->
+                        <div>
+                            <label class="block text-xs font-bold text-slate-300 mb-2 flex items-center gap-1.5">
+                                <i data-lucide="eye" class="w-3.5 h-3.5 text-emerald-400"></i> 【草丛与战场视野】
+                            </label>
+                            <div class="grid grid-cols-3 gap-2">
+                                <div onclick="selectSingle('tfVision', '良好', this)" class="option-card tfVis-opt active border border-slate-800 p-2.5 rounded-lg text-center text-xs font-medium text-slate-200">良好</div>
+                                <div onclick="selectSingle('tfVision', '一般', this)" class="option-card tfVis-opt border border-slate-800 p-2.5 rounded-lg text-center text-xs font-medium text-slate-200">一般</div>
+                                <div onclick="selectSingle('tfVision', '较差', this)" class="option-card tfVis-opt border border-slate-800 p-2.5 rounded-lg text-center text-xs font-medium text-slate-200">较差 (丢失视野)</div>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+
+                <form id="form-target" class="space-y-6 hidden">
+                    <div class="text-xs text-slate-400 mb-2">配置敌方 4 个关键英雄的即时战况，AI 将计算当前优先级最高的控制/限制目标：</div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        
+                        <!-- 敌方射手 -->
+                        <div class="p-4 rounded-xl border border-slate-800 bg-mozi-dark/60 space-y-3">
+                            <div class="flex items-center justify-between">
+                                <span class="font-bold text-sm text-amber-400 flex items-center gap-1.5">
+                                    <i data-lucide="crosshair" class="w-4 h-4"></i> 敌方射手（如：鲁班/后羿）
+                                </span>
+                            </div>
+                            <div class="grid grid-cols-2 gap-2 text-xs">
+                                <div>
+                                    <span class="text-slate-400 block mb-1">血量状态：</span>
+                                    <select id="target-adc-hp" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-slate-200">
+                                        <option value="30%">30% (残血)</option>
+                                        <option value="50%">50% (半血)</option>
+                                        <option value="90%" selected>90% (健康)</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <span class="text-slate-400 block mb-1">位移技能：</span>
+                                    <select id="target-adc-dash" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-slate-200">
+                                        <option value="没有位移" selected>无位移/闪现已用</option>
+                                        <option value="可用">位移可用</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 敌方法师 -->
+                        <div class="p-4 rounded-xl border border-slate-800 bg-mozi-dark/60 space-y-3">
+                            <div class="flex items-center justify-between">
+                                <span class="font-bold text-sm text-cyan-400 flex items-center gap-1.5">
+                                    <i data-lucide="wand-2" class="w-4 h-4"></i> 敌方法师（如：王昭君/小乔）
+                                </span>
+                            </div>
+                            <div class="grid grid-cols-2 gap-2 text-xs">
+                                <div>
+                                    <span class="text-slate-400 block mb-1">血量状态：</span>
+                                    <select id="target-ap-hp" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-slate-200">
+                                        <option value="30%">30% (残血)</option>
+                                        <option value="50%" selected>50% (半血)</option>
+                                        <option value="90%">90% (健康)</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <span class="text-slate-400 block mb-1">位移技能：</span>
+                                    <select id="target-ap-dash" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-slate-200">
+                                        <option value="没有位移" selected>无位移</option>
+                                        <option value="可用">位移/辉月可用</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 敌方刺客 -->
+                        <div class="p-4 rounded-xl border border-slate-800 bg-mozi-dark/60 space-y-3">
+                            <div class="flex items-center justify-between">
+                                <span class="font-bold text-sm text-purple-400 flex items-center gap-1.5">
+                                    <i data-lucide="sword" class="w-4 h-4"></i> 敌方刺客（如：韩信/李白/澜）
+                                </span>
+                            </div>
+                            <div class="grid grid-cols-2 gap-2 text-xs">
+                                <div>
+                                    <span class="text-slate-400 block mb-1">威胁位置：</span>
+                                    <select id="target-assassin-pos" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-slate-200">
+                                        <option value="正突脸我方C位" selected>正在切我方后排</option>
+                                        <option value="侧翼寻找机会">侧翼草丛蹲伏</option>
+                                        <option value="距离较远">正面拉扯中</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <span class="text-slate-400 block mb-1">血量：</span>
+                                    <select id="target-assassin-hp" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-slate-200">
+                                        <option value="50%">50%</option>
+                                        <option value="90%" selected>90%</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 敌方坦克 -->
+                        <div class="p-4 rounded-xl border border-slate-800 bg-mozi-dark/60 space-y-3">
+                            <div class="flex items-center justify-between">
+                                <span class="font-bold text-sm text-emerald-400 flex items-center gap-1.5">
+                                    <i data-lucide="shield" class="w-4 h-4"></i> 敌方坦克（如：廉颇/张飞）
+                                </span>
+                            </div>
+                            <div class="grid grid-cols-2 gap-2 text-xs">
+                                <div>
+                                    <span class="text-slate-400 block mb-1">位置状态：</span>
+                                    <select id="target-tank-pos" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-slate-200">
+                                        <option value="前排顶伤害" selected>前排吸收伤害</option>
+                                        <option value="脱节过深">脱节孤立</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <span class="text-slate-400 block mb-1">血量：</span>
+                                    <select id="target-tank-hp" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-slate-200">
+                                        <option value="50%">50%</option>
+                                        <option value="90%" selected>90%</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </form>
+
+                <!-- ACTION BUTTON -->
+                <div class="mt-8 pt-4 border-t border-slate-800 flex justify-center">
+                    <button onclick="startAnalysis()" id="btn-analyze" 
+                        class="w-full sm:w-80 relative group overflow-hidden rounded-xl p-px font-bold text-white shadow-glow-cyan transition active:scale-[0.99]">
+                        <span class="absolute inset-0 bg-gradient-to-r from-mozi-gold via-mozi-blue to-mozi-cyan rounded-xl group-hover:opacity-90 transition"></span>
+                        <span class="relative flex items-center justify-center gap-2 px-6 py-3.5 bg-mozi-dark/60 rounded-[11px] backdrop-blur-md group-hover:bg-transparent transition text-base tracking-wide">
+                            <i data-lucide="cpu" class="w-5 h-5 text-mozi-gold"></i>
+                            <span>开始 AI 分析</span>
+                        </span>
+                    </button>
+                </div>
+
+            </div>
+
+            <div id="loading-panel" class="hidden py-12 text-center bg-mozi-card/60 rounded-2xl border border-mozi-border backdrop-blur-sm space-y-4">
+                <div class="inline-block relative">
+                    <div class="w-16 h-16 border-4 border-mozi-cyan/20 border-t-mozi-cyan rounded-full animate-spin"></div>
+                    <i data-lucide="sparkles" class="w-6 h-6 text-mozi-gold absolute inset-0 m-auto animate-pulse"></i>
+                </div>
+                <div>
+                    <h3 class="text-base font-bold text-slate-100">正在分析当前战况……</h3>
+                    <p class="text-xs text-slate-400 mt-1">计算预判弹道、技能冷却收益、位移威慑与团战获胜概率...</p>
+                </div>
+            </div>
+
+            <section id="result-panel" class="hidden space-y-6">
+                
+                <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="brain-circuit" class="w-5 h-5 text-mozi-cyan"></i>
+                        <h2 class="text-xl font-bold text-slate-100">AI 分析结果</h2>
+                    </div>
+                    <span class="text-xs text-slate-400">基于墨子英雄特性（远程消耗/群控）推理决策</span>
+                </div>
+
+                <!-- MAIN RESULT CARD GRID -->
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-6">
+                    
+                    <!-- AI Suggestion & Confidence -->
+                    <div class="md:col-span-5 bg-mozi-card border border-mozi-border p-6 rounded-2xl flex flex-col justify-between text-center relative overflow-hidden">
+                        <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">AI 决策建议</div>
+                        
+                        <!-- Core Recommendation Badge -->
+                        <div class="my-4">
+                            <div id="res-advice-badge" class="inline-block text-2xl font-black px-6 py-2.5 rounded-xl border tracking-wide">
+                                立即释放
+                            </div>
+                        </div>
+
+                        <!-- AI Confidence Meter -->
+                        <div class="pt-4 border-t border-slate-800/80">
+                            <div class="flex justify-between items-center text-xs font-bold mb-1.5">
+                                <span class="text-slate-400">AI 信心度 (Confidence Score)</span>
+                                <span id="res-confidence-text" class="text-mozi-cyan font-black">88%</span>
+                            </div>
+                            <div class="w-full bg-slate-900 rounded-full h-2.5 overflow-hidden border border-slate-800">
+                                <div id="res-confidence-bar" class="bg-gradient-to-r from-mozi-blue to-mozi-cyan h-2.5 rounded-full transition-all duration-700" style="width: 88%"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Recommended Action & Overview -->
+                    <div class="md:col-span-7 bg-mozi-card border border-mozi-border p-6 rounded-2xl flex flex-col justify-between space-y-4">
+                        <div>
+                            <div class="flex items-center gap-1.5 text-mozi-gold text-xs font-bold uppercase tracking-wider mb-2">
+                                <i data-lucide="gamepad-2" class="w-4 h-4"></i> 推荐实战操作
+                            </div>
+                            <p id="res-recommendation" class="text-base sm:text-lg font-bold text-slate-100 leading-relaxed">
+                                立即朝敌方预判路线释放二技能（机关重炮），打出远程眩晕并配合队友跟进！
+                            </p>
+                        </div>
+
+                        <div class="bg-mozi-dark/60 p-3.5 rounded-xl border border-slate-800/80 text-xs text-slate-300 flex items-center gap-2">
+                            <i data-lucide="info" class="w-4 h-4 text-mozi-cyan shrink-0"></i>
+                            <span id="res-tip">提示：墨子二技能末端范围伤害较大，可利用小兵或墙体触发炸弹弹道。</span>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- JUDGMENT REASONS -->
+                <div class="bg-mozi-card/90 border border-mozi-border p-6 rounded-2xl space-y-4">
+                    <h3 class="text-sm font-bold text-slate-200 flex items-center gap-2 border-b border-slate-800 pb-3">
+                        <i data-lucide="list-checks" class="w-4 h-4 text-mozi-cyan"></i> 判断理由（支持依据）
+                    </h3>
+                    <ul id="res-reasons-list" class="space-y-3 text-sm text-slate-300">
+                        <!-- Dynamic Reasons Insertion -->
+                    </ul>
+                </div>
+
+                <!-- BOTTOM CONTROLS -->
+                <div class="flex flex-wrap items-center justify-center gap-4 pt-2">
+                    <button onclick="startAnalysis()" class="px-5 py-2.5 bg-mozi-card hover:bg-slate-800 border border-mozi-cyan/40 text-mozi-cyan hover:text-white rounded-xl text-xs font-bold transition flex items-center gap-2">
+                        <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> 重新分析
+                    </button>
+                    <button onclick="resetCurrentForm()" class="px-5 py-2.5 bg-transparent hover:bg-slate-800/60 border border-slate-700 text-slate-400 hover:text-slate-200 rounded-xl text-xs font-bold transition flex items-center gap-2">
+                        <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> 重置选项
+                    </button>
+                </div>
+
+            </section>
+
+        </main>
+
+        <footer class="mt-16 text-center border-t border-slate-800/80 pt-6 text-xs text-slate-500 space-y-1">
+            <p>墨子 AI 技能决策助手 · 校园招聘展示 Demo</p>
+            <p class="text-[11px] text-slate-600">声明：本项目为纯前端原型概念展示，不连接任何游戏客户端与服务器，不涉及任何外挂功能。</p>
+        </footer>
+
+    </div>
+
+    <script>
+        // GLOBAL STATE STORE
+        let currentMode = 'skill2';
+
+        const state = {
+            skill2: {
+                myHp: '70%',
+                enemyHp: '30%',
+                distance: '中距离',
+                enemyState: '静止',
+                enemyDash: '已使用',
+                cdState: '可用'
+            },
+            teamfight: {
+                tfMyCount: '5人',
+                tfEnemyCount: '3人',
+                tfMyHp: '70%',
+                tfUlt: '可用',
+                tfFlash: '可用',
+                tfVision: '良好'
+            }
+        };
+
+        document.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+        });
+
+        // MODE SWITCHING
+        function switchMode(mode) {
+            currentMode = mode;
+            
+            // UI tab states
+            document.querySelectorAll('.mode-nav').forEach(btn => {
+                btn.classList.remove('active', 'border-mozi-cyan', 'bg-mozi-cyan/10');
+            });
+            document.getElementById(`nav-${mode}`).classList.add('active');
+
+            // Form visibility
+            document.getElementById('form-skill2').classList.add('hidden');
+            document.getElementById('form-teamfight').classList.add('hidden');
+            document.getElementById('form-target').classList.add('hidden');
+
+            document.getElementById(`form-${mode}`).classList.remove('hidden');
+
+            // Hide previous results
+            document.getElementById('result-panel').classList.add('hidden');
+
+            // Update title
+            const titleMap = {
+                skill2: '二技能（机关重炮）释放环境设置',
+                teamfight: '团战先手与开团环境评估',
+                target: '敌方 4 类目标控制优先级评估'
+            };
+            document.getElementById('mode-title').innerText = titleMap[mode];
+        }
+
+        // OPTION CARD SELECTION HELPER
+        function selectSingle(key, val, element) {
+            if (state[currentMode]) {
+                state[currentMode][key] = val;
+            }
+            // Update active state UI for this field group
+            const optClass = element.classList[1]; // get specific option class
+            document.querySelectorAll(`.${optClass}`).forEach(el => el.classList.remove('active'));
+            element.classList.add('active');
+        }
+
+        function resetCurrentForm() {
+            document.getElementById('result-panel').classList.add('hidden');
+        }
+
+        // MAIN AI DECISION ENGINE (RULES-BASED HEURISTIC)
+        function startAnalysis() {
+            document.getElementById('result-panel').classList.add('hidden');
+            document.getElementById('loading-panel').classList.remove('hidden');
+
+            setTimeout(() => {
+                let output = null;
+
+                if (currentMode === 'skill2') {
+                    output = evaluateSkill2(state.skill2);
+                } else if (currentMode === 'teamfight') {
+                    output = evaluateTeamfight(state.teamfight);
+                } else if (currentMode === 'target') {
+                    output = evaluateTargetSelection();
+                }
+
+                renderResults(output);
+
+                document.getElementById('loading-panel').classList.add('hidden');
+                document.getElementById('result-panel').classList.remove('hidden');
+                
+                document.getElementById('result-panel').scrollIntoView({ behavior: 'smooth' });
+            }, 750); // Simulated AI network & processing latency
+        }
+
+        // RULE ENGINE 1: 二技能 (机关重炮) 判定逻辑
+        function evaluateSkill2(data) {
+            let score = 50; // Base score
+            let reasons = [];
+            let advice = '暂缓释放';
+            let recommendation = '';
+
+            // Check Cooldown first
+            if (data.cdState === '冷却中') {
+                return {
+                    advice: '不建议释放',
+                    colorClass: 'text-rose-400 bg-rose-500/10 border-rose-500/30',
+                    confidence: 99,
+                    recommendation: '二技能处于 CD 冷却中，请先拉扯走位，等待技能冷却完成后再寻找机会。',
+                    reasons: [
+                        '二技能目前处于冷却状态，无法触发释放指令。',
+                        '强行露头易被对方反手消耗，建议保持安全距离。'
+                    ]
+                };
+            }
+
+            // Enemy State Impact
+            if (data.enemyState === '静止') {
+                score += 30;
+                reasons.push('敌方处于【静止状态】（回城/释放持续技能），预判极易命中。');
+            } else if (data.enemyState === '移动中') {
+                score += 10;
+                reasons.push('敌方匀速移动中，可以通过预判 1 个身位弹道命中。');
+            } else if (data.enemyState === '快速移动' || data.enemyState === '走位不规律') {
+                score -= 25;
+                reasons.push('敌方【走位不规律/快速移动】，墨子二技能飞行弹道较慢，极易空枪浪费技能。');
+            }
+
+            // Dash Skill Impact
+            if (data.enemyDash === '已使用' || data.enemyDash === '没有位移') {
+                score += 20;
+                reasons.push('敌方【位移技能已使用/无位移】，缺乏交位移规避控制的能力。');
+            } else if (data.enemyDash === '可用') {
+                score -= 15;
+                reasons.push('敌方【位移技能可用】，有高概率反应交出位移躲避炮弹。');
+            }
+
+            // Enemy Health Impact
+            if (data.enemyHp === '30%') {
+                score += 15;
+                reasons.push('敌方血量仅 30% 进入斩杀线，二技能命中可直接造成减员或迫使回城。');
+            } else if (data.enemyHp === '90%') {
+                reasons.push('敌方血量较健康，命中主要起战前消耗效果。');
+            }
+
+            // Distance Impact
+            if (data.distance === '中距离') {
+                score += 10;
+                reasons.push('【中距离】为墨子二技能最佳黄金输出距离，兼具命中率与自身安全。');
+            } else if (data.distance === '近距离') {
+                score -= 10;
+                reasons.push('敌方距离过近，墨子容易被贴脸打断，需谨慎预留一技能位移拉开。');
+            }
+
+            // Determine Decision
+            if (score >= 70) {
+                advice = '立即释放';
+                recommendation = '敌人当前避防能力弱，立即朝敌人移动路线预判果断轰出【机关重炮】，打出控制和伤害！';
+            } else if (score >= 45) {
+                advice = '暂缓释放';
+                recommendation = '不要盲目出枪！建议在草丛隐蔽视野或等待敌方补兵静止瞬间，再出枪提升命中率。';
+            } else {
+                advice = '不建议释放';
+                recommendation = '敌方机动性极高且防范意识强，此时出枪极易空枪并暴露自身位置，建议保留技能拉扯。';
+            }
+
+            const confidence = Math.min(Math.max(Math.round(score + 15), 45), 96);
+            const colorClass = advice === '立即释放' 
+                ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30'
+                : advice === '暂缓释放'
+                ? 'text-amber-400 bg-amber-500/10 border-amber-500/30'
+                : 'text-rose-400 bg-rose-500/10 border-rose-500/30';
+
+            return { advice, colorClass, confidence, recommendation, reasons };
+        }
+
+        // RULE ENGINE 2: 团战先手 判定逻辑
+        function evaluateTeamfight(data) {
+            let score = 50;
+            let reasons = [];
+            let advice = '建议等待';
+            let recommendation = '';
+
+            const myCountNum = parseInt(data.tfMyCount);
+            const enemyCountNum = parseInt(data.tfEnemyCount);
+
+            // Numbers Advantage
+            if (myCountNum > enemyCountNum) {
+                score += 25;
+                reasons.push(`我方局部人数占优（${data.tfMyCount} VS ${data.tfEnemyCount}），具备人数压制优势。`);
+            } else if (myCountNum < enemyCountNum) {
+                score -= 30;
+                reasons.push(`我方人数处于劣势（${data.tfMyCount} VS ${data.tfEnemyCount}），少打多强行先手极易团灭。`);
+            } else {
+                reasons.push(`双方人数对等（${data.tfMyCount}），需重点看大招与视野开团条件。`);
+            }
+
+            // Ult and Flash Availability
+            if (data.tfUlt === '可用' && data.tfFlash === '可用') {
+                score += 30;
+                reasons.push('【大招 + 闪现】均可用！拥有强大的【大闪】超远距离群控开团能力。');
+            } else if (data.tfUlt === '可用' && data.tfFlash === '冷却中') {
+                score += 5;
+                reasons.push('大招可用但【无闪现】，缺乏超远距离硬开能力，容易被敌方走位拉开。');
+            } else {
+                score -= 35;
+                reasons.push('大招处于冷却中，墨子失去硬控护盾开团手段。');
+            }
+
+            // Vision
+            if (data.tfVision === '较差') {
+                score -= 20;
+                reasons.push('战场视野较差，草丛可能有敌方伏兵，贸然先手容易脱节陷入包围。');
+            } else if (data.tfVision === '良好') {
+                score += 10;
+                reasons.push('敌方全员位置清晰，有利于精准锁定敌方核心C位。');
+            }
+
+            // Decision
+            if (score >= 70) {
+                advice = '建议先手';
+                recommendation = '开团时机极其完美！建议寻找草丛视野或配合队友，果断使用【闪现+大招（墨守成规）】控制敌方核心后排！';
+            } else if (score >= 40) {
+                advice = '建议等待';
+                recommendation = '先手条件尚不充分，建议先使用二技能（机关重炮）在远距离做消耗，等待敌方交关键技能后再先手。';
+            } else {
+                advice = '建议撤退';
+                recommendation = '形势对我方十分不利！缺少开团关键技能或处于人数劣势，应立刻信号沟通队友放塔拉扯撤退。';
+            }
+
+            const confidence = Math.min(Math.max(Math.round(score + 10), 50), 98);
+            const colorClass = advice === '建议先手' 
+                ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30'
+                : advice === '建议等待'
+                ? 'text-amber-400 bg-amber-500/10 border-amber-500/30'
+                : 'text-rose-400 bg-rose-500/10 border-rose-500/30';
+
+            return { advice, colorClass, confidence, recommendation, reasons };
+        }
+
+        // RULE ENGINE 3: 控制目标选择 判定逻辑
+        function evaluateTargetSelection() {
+            const adcHp = document.getElementById('target-adc-hp').value;
+            const adcDash = document.getElementById('target-adc-dash').value;
+            const assPos = document.getElementById('target-assassin-pos').value;
+
+            let priorityTarget = '射手';
+            let reasons = [];
+            let recommendation = '';
+
+            if (assPos === '正突脸我方C位') {
+                priorityTarget = '刺客';
+                reasons.push('敌方刺客正在切我方核心后排，墨子需优先承担【保人反手控】职责。');
+                reasons.push('墨子大招与二技能可瞬间打断刺客进场连招，保住我方主力输出。');
+                recommendation = '优先将二技能和大招交给突脸的【敌方刺客】，保护我方C位生存是团战获胜第一要务！';
+            } else if (adcHp === '30%' || adcDash === '没有位移') {
+                priorityTarget = '射手';
+                reasons.push('敌方射手为无位移/残血状态，是敌方团战核心持续输出源。');
+                reasons.push('墨子二技能远距离控制可配合队友瞬秒敌方射手，直接摧毁对方团战根基。');
+                recommendation = '优先控制【敌方射手】！其防范能力弱且血量诱人，控制成功即可锁定团战胜局。';
+            } else {
+                priorityTarget = '法师';
+                reasons.push('敌方法师具有威胁较大的高额范围爆发/控制技能。');
+                reasons.push('限制敌方法师可打断对方技能链节奏，为我方创造进场空间。');
+                recommendation = '优先将控制技能倾泄给【敌方法师】，限制其团战 AOE 爆发。';
+            }
+
+            return {
+                advice: `优先控制：${priorityTarget}`,
+                colorClass: 'text-cyan-400 bg-cyan-500/10 border-cyan-500/30',
+                confidence: 91,
+                recommendation,
+                reasons
+            };
+        }
+
+        // RENDER OUTCOMES TO UI
+        function renderResults(res) {
+            const badge = document.getElementById('res-advice-badge');
+            badge.innerText = res.advice;
+            badge.className = `inline-block text-2xl font-black px-6 py-2.5 rounded-xl border tracking-wide ${res.colorClass}`;
+
+            document.getElementById('res-confidence-text').innerText = `${res.confidence}%`;
+            document.getElementById('res-confidence-bar').style.width = `${res.confidence}%`;
+
+            document.getElementById('res-recommendation').innerText = res.recommendation;
+
+            const listEl = document.getElementById('res-reasons-list');
+            listEl.innerHTML = res.reasons.map(reason => `
+                <li class="flex items-start gap-2.5">
+                    <i data-lucide="check-circle" class="w-4 h-4 text-mozi-cyan shrink-0 mt-0.5"></i>
+                    <span>${reason}</span>
+                </li>
+            `).join('');
+
+            lucide.createIcons();
+        }
+    </script>
+</body>
+</html>
